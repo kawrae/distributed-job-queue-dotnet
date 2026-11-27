@@ -11,11 +11,29 @@ const formError = document.querySelector("#form-error");
 const submitButton = document.querySelector("#submit-button");
 const toast = document.querySelector("#toast");
 const guideDialog = document.querySelector("#guide-dialog");
+const themeButton = document.querySelector("#theme-button");
 
 let jobs = [];
 let workers = [];
 let isRefreshing = false;
 let toastTimeout;
+
+function applyTheme(theme) {
+  const isLight = theme === "light";
+  document.documentElement.dataset.theme = isLight ? "light" : "dark";
+  themeButton.setAttribute("aria-pressed", String(isLight));
+  themeButton.title = isLight ? "Switch to dark mode" : "Switch to light mode";
+  document.querySelector('meta[name="theme-color"]').setAttribute("content", isLight ? "#ffffff" : "#000000");
+}
+
+const savedTheme = localStorage.getItem("queue-theme");
+applyTheme(savedTheme === "light" ? "light" : "dark");
+
+themeButton.addEventListener("click", () => {
+  const nextTheme = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+  applyTheme(nextTheme);
+  localStorage.setItem("queue-theme", nextTheme);
+});
 
 async function requestJson(url, options) {
   const response = await fetch(url, options);

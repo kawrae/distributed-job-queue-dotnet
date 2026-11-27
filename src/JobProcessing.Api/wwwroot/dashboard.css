@@ -24,6 +24,17 @@
   --sans: "IBM Plex Sans", "Segoe UI", sans-serif;
 }
 
+:root[data-theme="light"] {
+  color-scheme: light;
+  --page: #fff;
+  --panel: #f7f7f7;
+  --line: #d8d8d8;
+  --line-soft: #e7e7e7;
+  --text: #111;
+  --muted: #555;
+  --faint: #707070;
+}
+
 * { box-sizing: border-box; }
 
 body {
@@ -257,6 +268,10 @@ code { color: #ddd; font-family: var(--mono); font-size: 0.75rem; }
 
 .guide-button { min-height: 29px; padding: 0 10px; }
 .guide-button svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.2; }
+.theme-button { width: 32px; min-height: 32px; padding: 0; }
+.theme-button svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.2; }
+:root:not([data-theme="light"]) .theme-icon-light { display: none; }
+:root[data-theme="light"] .theme-icon-dark { display: none; }
 .guide-dialog { width: min(640px, calc(100vw - 28px)); max-height: min(680px, calc(100vh - 32px)); overflow: auto; padding: 0; border: 1px solid #333; border-radius: 6px; background: #050505; color: var(--text); }
 .guide-dialog::backdrop { background: rgba(0, 0, 0, .78); }
 .guide-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 17px 19px 14px; border-bottom: 1px solid var(--line); }
@@ -278,6 +293,54 @@ code { color: #ddd; font-family: var(--mono); font-size: 0.75rem; }
 
 @media (max-width: 480px) {
   .guide-footer { align-items: flex-start; flex-direction: column; }
+}
+
+:root[data-theme="light"] .button,
+:root[data-theme="light"] input,
+:root[data-theme="light"] textarea,
+:root[data-theme="light"] select,
+:root[data-theme="light"] .worker-chip,
+:root[data-theme="light"] .retry-button,
+:root[data-theme="light"] .guide-close,
+:root[data-theme="light"] .toast,
+:root[data-theme="light"] .guide-dialog,
+:root[data-theme="light"] .job-details pre,
+:root[data-theme="light"] .request-layout pre,
+:root[data-theme="light"] .code-line {
+  background: #fff;
+}
+
+:root[data-theme="light"] .metric-card,
+:root[data-theme="light"] tbody tr:hover,
+:root[data-theme="light"] .submit-button {
+  background: #f7f7f7;
+}
+
+:root[data-theme="light"] .submit-button {
+  border-color: #111;
+  color: #fff;
+  background: #111;
+}
+
+:root[data-theme="light"] .submit-button:hover:not(:disabled) {
+  border-color: #000;
+  background: #000;
+  color: #fff;
+}
+
+:root[data-theme="light"] .guide-close,
+:root[data-theme="light"] .flow-art {
+  background-image: none;
+}
+
+:root[data-theme="light"] .code-line::after,
+:root[data-theme="light"] .request-fields dt::before {
+  background: #e1e1e1;
+  color: #111;
+}
+
+:root[data-theme="light"] .toast {
+  color: #111;
 }
 
 .backend-guide {
