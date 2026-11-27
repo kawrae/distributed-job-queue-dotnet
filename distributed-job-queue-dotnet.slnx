@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/JobProcessing.Api/JobProcessing.Api.csproj" />
+    <Project Path="src/JobProcessing.Core/JobProcessing.Core.csproj" />
+    <Project Path="src/JobProcessing.Infrastructure/JobProcessing.Infrastructure.csproj" />
+    <Project Path="src/JobProcessing.Worker/JobProcessing.Worker.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/JobProcessing.Integration.Tests/JobProcessing.Integration.Tests.csproj" />
+    <Project Path="tests/JobProcessing.Core.Tests/JobProcessing.Core.Tests.csproj" />
+  </Folder>
+</Solution>
