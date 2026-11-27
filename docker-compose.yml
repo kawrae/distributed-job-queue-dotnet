@@ -1,5 +1,5 @@
 # Keep the existing local containers and PostgreSQL volume across directory renames.
-name: job-processing-system
+name: distributed-job-queue-dotnet
 
 services:
   postgres:
