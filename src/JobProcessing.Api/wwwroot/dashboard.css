@@ -67,16 +67,12 @@ button { color: inherit; }
 }
 
 .brand { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 9px; color: var(--text); text-decoration: none; }
-.brand-mark { display: grid; grid-template: repeat(3, 5px) / repeat(3, 5px); gap: 2px; width: 19px; height: 19px; }
-.brand-mark i { width: 5px; height: 5px; background: transparent; }
-.brand-mark i:nth-child(1), .brand-mark i:nth-child(5), .brand-mark i:nth-child(9) { background: var(--red); }
-.brand-mark i:nth-child(2), .brand-mark i:nth-child(6) { background: var(--purple); }
-.brand-mark i:nth-child(3), .brand-mark i:nth-child(7) { background: var(--blue); }
-.brand-mark i:nth-child(4), .brand-mark i:nth-child(8) { background: var(--green); }
+.brand-mark { width: 24px; height: 24px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .brand-name { font-size: 1.0625rem; font-weight: 600; letter-spacing: -.3px; }
 .primary-nav { display: flex; align-self: stretch; align-items: center; gap: 19px; }
 .primary-nav a { display: inline-flex; align-items: center; height: 100%; border-bottom: 1px solid transparent; color: var(--muted); font-size: 0.875rem; text-decoration: none; }
-.primary-nav a:hover, .primary-nav a.nav-active { border-bottom-color: #eee; color: var(--text); }
+.primary-nav a:hover, .primary-nav a.nav-active { border-bottom: 2px solid #eee; color: var(--text); }
+:root[data-theme="light"] .primary-nav a:hover, :root[data-theme="light"] .primary-nav a.nav-active { border-bottom-color: #000; }
 .topbar-meta { display: flex; align-items: center; gap: 14px; margin-left: auto; }
 .api-status { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-family: var(--mono); font-size: 0.75rem; }
 .api-status.is-error { color: var(--red); }
