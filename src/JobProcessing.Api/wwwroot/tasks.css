@@ -1,0 +1,33 @@
+main { padding-top: 38px; }
+h1 { font-size: 2.25rem; } h2 { font-size: 1.35rem; } h3 { font-size: 1rem; margin: 0 0 8px; }
+.page-description, .description { font-size: 1rem; color: var(--muted); }
+.page-description { margin-top: 8px; } .description { margin: 10px 0 22px; }
+.service-banner { padding: 16px 20px; border: 1px solid var(--line); border-left: 4px solid var(--green); border-radius: 5px; background: var(--panel); margin: 24px 0 10px; }
+.service-banner.warning { border-left-color: var(--orange); }
+.privacy-note, .hint { color: var(--muted); font-size: .875rem; }
+.privacy-note { margin-bottom: 28px; }
+.task-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 24px; }
+.task-panel { padding: 28px; } .section-label { color: var(--blue); font-size: .875rem; font-weight: 600; letter-spacing: .06em; margin-bottom: 12px; }
+label, .items-heading { display: block; font-size: .9375rem; font-weight: 500; margin-bottom: 8px; }
+input, select { min-height: 42px; font-size: 1rem; } main .button { min-height: 40px; padding: 8px 14px; font-size: .9375rem; }
+.button.primary { width: 100%; background: var(--text); color: var(--page); border-color: var(--text); font-weight: 600; }
+.button.primary:hover:not(:disabled) { background: var(--muted); color: var(--page); }
+.items-heading { display: flex; align-items: center; justify-content: space-between; margin-top: 24px; }
+.text-button { border: 0; background: none; color: var(--blue); text-decoration: underline; cursor: pointer; font-size: .875rem; }
+.item-row { display: grid; grid-template-columns: minmax(0, 1fr) 100px 42px; gap: 10px; margin-bottom: 12px; }
+.item-row label { font-size: .875rem; } .item-row button { align-self: end; padding: 0; font-size: 1.25rem; }
+.form-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin: 24px 0; }
+.check-card { padding: 20px 0; border-top: 1px solid var(--line); } .check-card p { color: var(--muted); margin-bottom: 14px; }
+.check-card:last-of-type { padding-bottom: 0; }
+.feedback { color: var(--blue); overflow-wrap: anywhere; } .feedback.error { color: var(--red); }
+.activity { margin-top: 24px; padding: 28px; } .activity-heading { display: flex; gap: 20px; justify-content: space-between; }
+.filter { min-width: 170px; } .filter select { display: block; margin-top: 6px; }
+.activity-row { display: flex; align-items: center; gap: 20px; padding: 20px 0; border-top: 1px solid var(--line); }
+.activity-info { flex: 1; min-width: 0; } .activity-info h3 { overflow-wrap: anywhere; } .activity-info p { color: var(--muted); margin: 5px 0; font-size: .9375rem; }
+.activity-info time { color: var(--faint); font-size: .875rem; } .state { font-size: .875rem; color: var(--blue); font-weight: 600; }
+.state.failed { color: var(--red); } .state.succeeded { color: var(--green); }
+.activity-row a { text-decoration: none; } .next-steps { max-width: 760px; margin: 32px 0; } .next-steps p { color: var(--muted); margin-top: 12px; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+[hidden] { display: none !important; }
+@media(max-width: 760px) { .task-grid { grid-template-columns: 1fr; } .task-panel, .activity { padding: 20px; } .page-heading, .activity-heading { align-items: stretch; flex-direction: column; } .activity-row { flex-wrap: wrap; } .activity-info { flex-basis: 65%; } h1 { font-size: 1.9rem; } }
+@media(max-width: 420px) { .form-pair { grid-template-columns: 1fr; } .item-row { grid-template-columns: minmax(0, 1fr) 75px 36px; gap: 6px; } }

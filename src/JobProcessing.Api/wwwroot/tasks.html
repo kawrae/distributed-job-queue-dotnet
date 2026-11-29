@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#000000">
+<title>Task center — Queue</title>
+<link rel="stylesheet" href="/dashboard.css"><link rel="stylesheet" href="/tasks.css">
+<script src="/tasks.js" defer></script>
+</head>
+<body><div class="app-shell">
+<header class="topbar">
+      <a class="brand" href="/" aria-label="Queue dashboard home">
+        <span class="brand-mark" aria-hidden="true">
+          <i></i><i></i><i></i>
+          <i></i><i></i><i></i>
+          <i></i><i></i><i></i>
+        </span>
+        <span class="brand-name">Queue</span>
+      </a>
+      <nav class="primary-nav" aria-label="Main navigation">
+        <a class="nav-active" href="/tasks.html" aria-current="page">Task center</a><a href="/">Workspace</a>
+        <a href="/#workers">Workers</a>
+        <a href="/#backend">Backend</a>
+      </nav>
+      <div class="topbar-meta">
+        <button id="guide-button" class="button guide-button" type="button" aria-haspopup="dialog" aria-controls="guide-dialog">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M2.5 3.25h4.25a2 2 0 0 1 2 2v7a2 2 0 0 0-2-2H2.5z"></path>
+            <path d="M13.5 3.25H9.25a2 2 0 0 0-2 2v7a2 2 0 0 1 2-2h4.25z"></path>
+          </svg>
+          Guide
+        </button>
+        <button id="theme-button" class="button theme-button" type="button" aria-label="Toggle light mode" aria-pressed="false" title="Switch to light mode">
+          <svg class="theme-icon-light" viewBox="0 0 16 16" aria-hidden="true">
+            <circle cx="8" cy="8" r="2.5"></circle>
+            <path d="M8 1v2M8 13v2M1 8h2M13 8h2M3.05 3.05l1.42 1.42M11.53 11.53l1.42 1.42M12.95 3.05l-1.42 1.42M4.47 11.53l-1.42 1.42"></path>
+          </svg>
+          <svg class="theme-icon-dark" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M12.5 10.5A5.5 5.5 0 0 1 5.5 3.5a5.5 5.5 0 1 0 7 7Z"></path>
+          </svg>
+        </button>
+        <span id="api-status" class="api-status" role="status">
+          <span class="status-dot"></span><span id="api-status-text">Connecting</span>
+        </span>
+      </div>
+    </header>
+<main>
+<section class="page-heading"><div><p class="eyebrow">YOUR WORK, IN ONE PLACE</p><h1>Task center</h1><p class="page-description">Create a report. Follow its progress. Pick it up when it’s ready.</p></div><button id="refresh" class="button" type="button">Refresh activity</button></section>
+<p class="service-banner" id="service" role="status">Checking whether tasks can be processed…</p>
+<p class="privacy-note">Shared workspace: tasks and reports are visible to everyone using this demo. Use sample data only.</p>
+<div class="task-grid">
+<section class="panel task-panel" aria-labelledby="report-heading">
+<div class="section-label">REPORTS</div><h2 id="report-heading">Turn a list into a spreadsheet</h2><p class="description">Add items and quantities below. We’ll prepare a CSV file you can open in Excel or Google Sheets.</p>
+<form id="report-form">
+<label for="report-name">Report name</label><input id="report-name" maxlength="100" value="Weekly stock report" required>
+<div class="items-heading"><span>Items to include</span><button id="sample" type="button" class="text-button">Use sample items</button></div>
+<div id="items"></div><button id="add-row" type="button" class="button">Add an item</button>
+<div class="form-pair"><div><label for="priority">How urgent is it?</label><select id="priority"><option value="0">Normal</option><option value="10">High priority</option></select></div><div><label for="timing">When should it start?</label><select id="timing"><option value="now">As soon as possible</option><option value="later">Choose a time</option></select></div></div>
+<div id="schedule-field" hidden><label for="schedule">Start time (your local time)</label><input id="schedule" type="datetime-local"><p class="hint">Choose a time within the next 24 hours.</p></div>
+<p id="report-message" role="status" class="feedback"></p><button id="create" class="button primary" type="submit">Create report</button>
+</form>
+</section>
+<aside class="panel task-panel" aria-labelledby="checks-heading"><div class="section-label">TRY IT OUT</div><h2 id="checks-heading">Check that things are working</h2><p class="description">Run a small sample task and follow the result. These checks use the same system as your reports.</p>
+<div class="check-card"><h3>Can a task finish?</h3><p>Send a sample message and check that it completes.</p><button class="button" data-check="echo" type="button">Run a quick check</button></div>
+<div class="check-card"><h3>Can a report be downloaded?</h3><p>Create a tiny sample report, then download the file.</p><button class="button" data-check="csv-export" type="button">Test a report</button></div>
+<div class="check-card"><h3>What if something goes wrong?</h3><p>This task fails on purpose. Watch it try again twice before it stops. Your reports won’t be affected.</p><button class="button" data-check="demo-failure" type="button">Try a failure example</button></div>
+<p id="check-message" class="feedback" role="status"></p>
+</aside></div>
+<section class="panel activity" aria-labelledby="activity-heading"><div class="activity-heading"><div><h2 id="activity-heading">Recent activity</h2><p class="description">The latest 100 tasks across this shared workspace. Updates every four seconds.</p></div><label class="filter">Show<select id="filter"><option value="all">All tasks</option><option value="active">In progress</option><option value="succeeded">Ready / completed</option><option value="failed">Needs attention</option></select></label></div>
+<p id="activity-message" role="status">Loading activity…</p><div id="activity-list"></div></section>
+<section class="next-steps"><h2>What happens after you start?</h2><p>Your task waits for an available processor, runs automatically, and appears above when it’s finished. You can leave this page and come back later. If a report needs attention, you can try it again.</p></section>
+</main></div><dialog id="guide-dialog" class="guide-dialog" aria-labelledby="guide-title">
+<header class="guide-header"><div><p class="eyebrow">QUEUE / QUICK GUIDE</p><h2 id="guide-title">Using the Task center</h2></div><form method="dialog"><button class="guide-close" type="submit" aria-label="Close guide">×</button></form></header>
+<div class="guide-intro">Create reports and follow their progress without writing code.</div>
+<ol class="guide-steps">
+<li><span class="guide-number">01</span><div><h3>Create a report</h3><p>Name your report, add items and quantities, then choose Create report.</p></div></li>
+<li><span class="guide-number">02</span><div><h3>Choose when it runs</h3><p>Start as soon as possible or schedule within the next 24 hours. High priority moves a report ahead of other waiting tasks.</p></div></li>
+<li><span class="guide-number">03</span><div><h3>Collect the result</h3><p>Recent activity updates automatically. Choose Download report when it is ready, or Try again if it needs attention.</p></div></li>
+<li><span class="guide-number">04</span><div><h3>Try a sample check</h3><p>Test a message or report, or watch the failure example retry before stopping.</p></div></li>
+</ol><footer class="guide-footer"><span>This is a shared demo. Use sample data.</span><form method="dialog"><button class="button guide-done" type="submit">Got it</button></form></footer>
+</dialog>
+</body></html>

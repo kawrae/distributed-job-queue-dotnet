@@ -24,6 +24,8 @@ docker compose up --build
 
 Open the dashboard at <http://localhost:8080/> to submit jobs, browse recent job status, retry failures, and see active workers.
 
+The **Task center** at <http://localhost:8080/tasks.html> provides an item-entry form for CSV reports, scheduling and priority controls, plain-language progress updates, downloads, and sample checks for completion and retries. The **Workspace** retains the JSON submission form and technical queue details.
+
 ### Try a CSV export
 
 Submit the prefilled `csv-export` job in the dashboard. When its status changes to **Succeeded**, select **Download CSV**. The sample produces a product and quantity table. To export your own data, supply a `rows` array of string arrays, including any header row. Workers save the result and mark the job successful in one database update. The file is available at `GET /jobs/{id}/result`.
