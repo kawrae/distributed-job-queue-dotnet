@@ -7,6 +7,7 @@ public static class JobEndpoints
 {
     public static void MapJobEndpoints(this WebApplication app)
     {
+        app.MapGet("/demo", () => Results.Ok(new { enabled = DemoProtection.Enabled(app.Configuration) }));
         app.MapGet("/health/live", () => Results.Ok(new { status = "live" }));
         app.MapGet("/health/ready", async (IJobStore jobs, CancellationToken cancellationToken) =>
         {
@@ -28,7 +29,7 @@ public static class JobEndpoints
             return TypedResults.Ok(await jobs.ListRecentAsync(pageSize, cancellationToken));
         });
 
-        app.MapPost("/jobs", async Task<Results<Accepted<JobReceipt>, BadRequest<string>>> (
+        app.MapPost("/jobs", async Task<IResult> (
             EnqueueRequest request,
             IJobStore jobs,
             IServiceProvider services,
@@ -42,6 +43,24 @@ public static class JobEndpoints
             if (request.Payload.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null)
             {
                 return TypedResults.BadRequest("Payload must be a JSON value.");
+            }
+
+            if (System.Text.Encoding.UTF8.GetByteCount(request.Payload.GetRawText()) > JobLimits.PayloadBytes)
+                return Results.BadRequest("Payload exceeds 32 KiB.");
+            if (request.Type.Equals("csv-export", StringComparison.OrdinalIgnoreCase)
+                && JobLimits.ValidateCsv(request.Payload) is { } csvError)
+                return Results.BadRequest(csvError);
+
+            if (DemoProtection.Enabled(app.Configuration))
+            {
+                if (!DemoProtection.AllowedType(request.Type))
+                    return Results.BadRequest("Public demo supports echo, csv-export, and demo-failure only.");
+                if (request.MaxAttempts > 5)
+                    return Results.BadRequest("Public demo permits at most 5 attempts.");
+                if (request.Priority is < -10 or > 10)
+                    return Results.BadRequest("Public demo priority must be between -10 and 10.");
+                if (request.ScheduledAt > DateTimeOffset.UtcNow.AddHours(24))
+                    return Results.BadRequest("Public demo jobs must be scheduled within 24 hours.");
             }
 
             if (request.MaxAttempts is < 1 or > 20)
@@ -65,7 +84,16 @@ public static class JobEndpoints
                 request.MaxAttempts,
                 request.IdempotencyKey);
 
-            var persistedId = await jobs.EnqueueAsync(job, cancellationToken);
+            Guid persistedId;
+            try
+            {
+                persistedId = await jobs.EnqueueAsync(job, cancellationToken,
+                    DemoProtection.Enabled(app.Configuration) ? 1000 : null);
+            }
+            catch (QueueCapacityException error)
+            {
+                return Results.Problem(error.Message, statusCode: StatusCodes.Status429TooManyRequests);
+            }
             await JobNotification.TryPublishAsync(services, app.Logger, cancellationToken);
             return TypedResults.Accepted($"/jobs/{persistedId}", new JobReceipt(persistedId));
         });
@@ -79,12 +107,18 @@ public static class JobEndpoints
             return job is null ? TypedResults.NotFound() : TypedResults.Ok(job);
         });
 
-        app.MapPost("/jobs/{id:guid}/retry", async Task<Results<Accepted<JobReceipt>, NotFound>> (
+        app.MapPost("/jobs/{id:guid}/retry", async Task<IResult> (
             Guid id,
             IJobStore jobs,
             IServiceProvider services,
             CancellationToken cancellationToken) =>
         {
+            if (DemoProtection.Enabled(app.Configuration))
+            {
+                var existing = await jobs.GetAsync(id, cancellationToken);
+                if (existing is not null && (!DemoProtection.AllowedType(existing.Type) || existing.MaxAttempts > 5))
+                    return Results.BadRequest("This job cannot be retried in public demo mode.");
+            }
             if (!await jobs.RetryFailedAsync(id, cancellationToken))
             {
                 return TypedResults.NotFound();

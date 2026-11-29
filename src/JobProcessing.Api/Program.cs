@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using JobProcessing.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.AddDemoProtection();
 builder.Services.AddJobInfrastructure(builder.Configuration);
 builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));
@@ -13,6 +14,7 @@ await store.InitializeAsync(app.Lifetime.ApplicationStopping);
 
 app.UseDefaultFiles();
 app.UseStaticFiles();
+app.UseRateLimiter();
 
 app.MapJobEndpoints();
 app.Run();

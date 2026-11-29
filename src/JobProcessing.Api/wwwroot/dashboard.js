@@ -240,7 +240,8 @@ const typeInput = document.querySelector("#job-type");
 const payloadInput = document.querySelector("#job-payload");
 const examplePayloads = new Map([
   ["csv-export", payloadInput.defaultValue],
-  ["echo", JSON.stringify({ message: "Hello from the queue" }, null, 2)]
+  ["echo", JSON.stringify({ message: "Hello from the queue" }, null, 2)],
+  ["demo-failure", "{}"]
 ]);
 
 exampleSelect.addEventListener("change", () => {
@@ -308,3 +309,14 @@ document.querySelector("#guide-button").addEventListener("click", () => guideDia
 
 refreshDashboard();
 window.setInterval(refreshDashboard, refreshIntervalMs);
+
+requestJson("/demo").then(settings => {
+  document.querySelector("#demo-notice").hidden = !settings.enabled;
+  if (settings.enabled) {
+    exampleSelect.querySelector('option[value=""]').remove();
+    typeInput.readOnly = true;
+    document.querySelector("#job-attempts").max = "5";
+    document.querySelector("#job-priority").min = "-10";
+    document.querySelector("#job-priority").max = "10";
+  }
+}).catch(() => {});

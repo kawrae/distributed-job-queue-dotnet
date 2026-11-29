@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using JobProcessing.Core;
 
 namespace JobProcessing.Worker;
 
@@ -9,7 +10,10 @@ public sealed class CsvExportHandler : IJobHandler
 
     public Task<string?> HandleAsync(string payload, CancellationToken cancellationToken)
     {
+        JobLimits.ValidatePayload(payload);
         using var document = JsonDocument.Parse(payload);
+        if (JobLimits.ValidateCsv(document.RootElement) is { } error)
+            throw new ArgumentException(error);
         var rows = document.RootElement.GetProperty("rows");
         var csv = new StringBuilder();
         foreach (var row in rows.EnumerateArray())
@@ -23,7 +27,12 @@ public sealed class CsvExportHandler : IJobHandler
                 return "\"" + value.Replace("\"", "\"\"") + "\"";
             });
             csv.AppendJoin(',', fields).Append("\r\n");
+            if (csv.Length > JobLimits.ExportBytes)
+                throw new ArgumentException("CSV export exceeds 256 KiB.");
         }
-        return Task.FromResult<string?>(csv.ToString());
+        var result = csv.ToString();
+        if (Encoding.UTF8.GetByteCount(result) > JobLimits.ExportBytes)
+            throw new ArgumentException("CSV export exceeds 256 KiB.");
+        return Task.FromResult<string?>(result);
     }
 }

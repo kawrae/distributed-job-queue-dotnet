@@ -21,10 +21,7 @@ public sealed class JobWorkerService(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        await store.InitializeAsync(stoppingToken);
-        await signal.SubscribeAsync(stoppingToken);
-        await store.RecoverExpiredAsync(stoppingToken);
-        await store.HeartbeatAsync(_workerId, stoppingToken);
+        await RetryInfrastructureAsync(() => store.InitializeAsync(stoppingToken), stoppingToken);
         logger.LogInformation("Worker {WorkerId} started.", _workerId);
 
         var configuredConcurrency = configuration.GetValue("Worker:Concurrency", 4);
@@ -32,10 +29,14 @@ public sealed class JobWorkerService(
         {
             throw new InvalidOperationException("Worker:Concurrency must be between 1 and 128.");
         }
+        var retentionHours = configuration.GetValue("Worker:RetentionHours", 24);
+        if (retentionHours is < 1 or > 8760)
+            throw new InvalidOperationException("Worker:RetentionHours must be between 1 and 8760.");
 
         var loops = Enumerable.Range(0, configuredConcurrency)
             .Select(_ => RunWorkerLoopAsync(stoppingToken))
-            .Append(RunHeartbeatLoopAsync(stoppingToken));
+            .Append(RunHeartbeatLoopAsync(stoppingToken))
+            .Append(SubscribeAsync(stoppingToken));
 
         try
         {
@@ -43,7 +44,9 @@ public sealed class JobWorkerService(
         }
         finally
         {
-            await store.StopWorkerAsync(_workerId, CancellationToken.None);
+            using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            try { await store.StopWorkerAsync(_workerId, cleanup.Token); }
+            catch (Exception error) { logger.LogWarning(error, "Could not remove worker heartbeat; it will expire."); }
             logger.LogInformation("Worker {WorkerId} stopped.", _workerId);
         }
     }
@@ -52,18 +55,24 @@ public sealed class JobWorkerService(
     {
         while (!stoppingToken.IsCancellationRequested)
         {
-            var job = await store.ClaimNextAsync(_workerId, LeaseDuration, stoppingToken);
-            if (job is null)
+            try
             {
-                await signal.WaitAsync(TimeSpan.FromSeconds(1), stoppingToken);
-                continue;
+                var job = await store.ClaimNextAsync(_workerId, LeaseDuration, stoppingToken);
+                if (job is null)
+                    await signal.WaitAsync(TimeSpan.FromSeconds(1), stoppingToken);
+                else
+                    await ProcessJobAsync(job, stoppingToken);
             }
-
-            await ProcessJobAsync(job);
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
+            catch (Exception error)
+            {
+                logger.LogWarning(error, "Worker operation failed; retrying after a delay. Any abandoned claim will expire.");
+                await Task.Delay(TimeSpan.FromSeconds(2), stoppingToken);
+            }
         }
     }
 
-    private async Task ProcessJobAsync(JobRecord job)
+    private async Task ProcessJobAsync(JobRecord job, CancellationToken stoppingToken)
     {
         if (!_handlers.TryGetValue(job.Type, out var handler))
         {
@@ -71,7 +80,7 @@ public sealed class JobWorkerService(
             return;
         }
 
-        using var execution = new CancellationTokenSource();
+        using var execution = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
         var renewal = RenewLeaseAsync(job, execution);
         string? csvResult = null;
         Exception? failure = null;
@@ -108,12 +117,13 @@ public sealed class JobWorkerService(
 
         if (failure is null)
         {
-            await store.CompleteAsync(job.Id, _workerId, CancellationToken.None, csvResult);
+            await store.CompleteAsync(job.Id, job.ClaimToken!.Value, stoppingToken, csvResult);
             logger.LogInformation("Job {JobId} completed.", job.Id);
             return;
         }
 
-        await RecordFailureAsync(job, failure.ToString());
+        logger.LogWarning(failure, "Handler failed for job {JobId}.", job.Id);
+        await RecordFailureAsync(job, failure.Message);
     }
 
     private async Task<bool> RenewLeaseAsync(JobRecord job, CancellationTokenSource execution)
@@ -123,7 +133,7 @@ public sealed class JobWorkerService(
             while (!execution.IsCancellationRequested)
             {
                 await Task.Delay(LeaseRenewalInterval, execution.Token);
-                if (!await store.RenewLeaseAsync(job.Id, _workerId, LeaseDuration, execution.Token))
+                if (!await store.RenewLeaseAsync(job.Id, job.ClaimToken!.Value, LeaseDuration, execution.Token))
                 {
                     logger.LogWarning("Lease ownership was lost for job {JobId}.", job.Id);
                     execution.Cancel();
@@ -134,6 +144,12 @@ public sealed class JobWorkerService(
         catch (OperationCanceledException) when (execution.IsCancellationRequested)
         {
         }
+        catch (Exception error)
+        {
+            logger.LogWarning(error, "Lease renewal failed for {JobId}; cancelling execution.", job.Id);
+            execution.Cancel();
+            return false;
+        }
 
         return true;
     }
@@ -141,7 +157,7 @@ public sealed class JobWorkerService(
     private async Task RecordFailureAsync(JobRecord job, string error)
     {
         var retryDelay = RetryPolicy.GetDelay(job.Attempts, BaseRetryDelay, MaxRetryDelay);
-        await store.RetryOrFailAsync(job.Id, _workerId, error, retryDelay, CancellationToken.None);
+        await store.RetryOrFailAsync(job.Id, job.ClaimToken!.Value, error[..Math.Min(error.Length, 4000)], retryDelay, CancellationToken.None);
         logger.LogWarning(
             "Job {JobId} failed on attempt {Attempt}/{MaxAttempts}. Error: {Error}",
             job.Id,
@@ -152,11 +168,34 @@ public sealed class JobWorkerService(
 
     private async Task RunHeartbeatLoopAsync(CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(10));
-        while (await timer.WaitForNextTickAsync(stoppingToken))
+        while (!stoppingToken.IsCancellationRequested)
         {
-            await store.HeartbeatAsync(_workerId, stoppingToken);
-            await store.RecoverExpiredAsync(stoppingToken);
+            await RetryInfrastructureAsync(async () =>
+            {
+                await store.HeartbeatAsync(_workerId, stoppingToken);
+                await store.RecoverExpiredAsync(stoppingToken);
+                await store.CleanupAsync(TimeSpan.FromHours(configuration.GetValue("Worker:RetentionHours", 24)), stoppingToken);
+            }, stoppingToken);
+            await Task.Delay(TimeSpan.FromSeconds(10), stoppingToken);
+        }
+    }
+
+    private Task SubscribeAsync(CancellationToken token) =>
+        RetryInfrastructureAsync(() => signal.SubscribeAsync(token), token);
+
+    private async Task RetryInfrastructureAsync(Func<Task> action, CancellationToken token)
+    {
+        var attempt = 0;
+        while (!token.IsCancellationRequested)
+        {
+            try { await action(); return; }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
+            catch (Exception error)
+            {
+                var delay = RetryPolicy.GetDelay(++attempt, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(30));
+                logger.LogWarning(error, "Infrastructure unavailable; retrying in {Delay}.", delay);
+                await Task.Delay(delay, token);
+            }
         }
     }
 }

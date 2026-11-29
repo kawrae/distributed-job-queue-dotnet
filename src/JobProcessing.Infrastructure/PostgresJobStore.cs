@@ -8,7 +8,7 @@ public sealed class PostgresJobStore(NpgsqlDataSource dataSource) : IJobStore
 {
     private const string SelectColumns = """
         id, type, payload, status, priority, scheduled_at, attempts, max_attempts,
-        locked_by, last_error, created_at, updated_at
+        locked_by, last_error, created_at, updated_at, claim_token
         """;
 
     public async Task InitializeAsync(CancellationToken cancellationToken)
@@ -31,6 +31,7 @@ public sealed class PostgresJobStore(NpgsqlDataSource dataSource) : IJobStore
                 updated_at timestamptz NOT NULL DEFAULT now()
             );
             ALTER TABLE jobs ADD COLUMN IF NOT EXISTS csv_result text;
+            ALTER TABLE jobs ADD COLUMN IF NOT EXISTS claim_token uuid;
             CREATE INDEX IF NOT EXISTS ix_jobs_claim
                 ON jobs (priority DESC, scheduled_at, created_at)
                 WHERE status = 'scheduled';
@@ -47,8 +48,30 @@ public sealed class PostgresJobStore(NpgsqlDataSource dataSource) : IJobStore
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
-    public async Task<Guid> EnqueueAsync(JobSubmission job, CancellationToken cancellationToken)
+    public async Task<Guid> EnqueueAsync(JobSubmission job, CancellationToken cancellationToken, int? capacity = null)
     {
+        // Serialize bounded submissions across API replicas. Unbounded local submissions
+        // deliberately opt out; all public replicas must use the same demo configuration.
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        if (capacity is not null)
+        {
+            await using var gate = new NpgsqlCommand("SELECT pg_advisory_xact_lock(742918631)", connection, transaction);
+            await gate.ExecuteNonQueryAsync(cancellationToken);
+            if (job.IdempotencyKey is not null)
+            {
+                await using var existing = new NpgsqlCommand("SELECT id FROM jobs WHERE idempotency_key = @key", connection, transaction);
+                existing.Parameters.AddWithValue("key", job.IdempotencyKey);
+                if (await existing.ExecuteScalarAsync(cancellationToken) is Guid existingId)
+                {
+                    await transaction.CommitAsync(cancellationToken);
+                    return existingId;
+                }
+            }
+            await using var count = new NpgsqlCommand("SELECT count(*) FROM jobs", connection, transaction);
+            if ((long)(await count.ExecuteScalarAsync(cancellationToken))! >= capacity.Value)
+                throw new QueueCapacityException();
+        }
         const string sql = """
             INSERT INTO jobs (id, type, payload, status, priority, scheduled_at, max_attempts, idempotency_key)
             VALUES (@id, @type, @payload, 'scheduled', @priority, @scheduled_at, @max_attempts, @idempotency_key)
@@ -56,7 +79,7 @@ public sealed class PostgresJobStore(NpgsqlDataSource dataSource) : IJobStore
             RETURNING id
             """;
 
-        await using var command = dataSource.CreateCommand(sql);
+        await using var command = new NpgsqlCommand(sql, connection, transaction);
         command.Parameters.AddWithValue("id", job.Id);
         command.Parameters.AddWithValue("type", job.Type);
         command.Parameters.AddWithValue("payload", NpgsqlDbType.Jsonb, job.Payload);
@@ -64,8 +87,10 @@ public sealed class PostgresJobStore(NpgsqlDataSource dataSource) : IJobStore
         command.Parameters.AddWithValue("scheduled_at", job.ScheduledAt.ToUniversalTime());
         command.Parameters.AddWithValue("max_attempts", job.MaxAttempts);
         command.Parameters.AddWithValue("idempotency_key", (object?)job.IdempotencyKey ?? DBNull.Value);
-        return (Guid)(await command.ExecuteScalarAsync(cancellationToken)
+        var id = (Guid)(await command.ExecuteScalarAsync(cancellationToken)
             ?? throw new InvalidOperationException("The job insert did not return an ID."));
+        await transaction.CommitAsync(cancellationToken);
+        return id;
     }
 
     public async Task<JobRecord?> GetAsync(Guid id, CancellationToken cancellationToken)
@@ -108,6 +133,7 @@ public sealed class PostgresJobStore(NpgsqlDataSource dataSource) : IJobStore
             SET status = 'running',
                 attempts = attempts + 1,
                 locked_by = @worker_id,
+                claim_token = @claim_token,
                 locked_until = now() + @lease,
                 last_error = NULL,
                 updated_at = now()
@@ -115,11 +141,12 @@ public sealed class PostgresJobStore(NpgsqlDataSource dataSource) : IJobStore
             WHERE job.id = candidate.id
             RETURNING job.id, job.type, job.payload::text, job.status, job.priority,
                 job.scheduled_at, job.attempts, job.max_attempts, job.locked_by,
-                job.last_error, job.created_at, job.updated_at
+                job.last_error, job.created_at, job.updated_at, job.claim_token
             """;
 
         await using var command = dataSource.CreateCommand(sql);
         command.Parameters.AddWithValue("worker_id", workerId);
+        command.Parameters.AddWithValue("claim_token", Guid.NewGuid());
         command.Parameters.AddWithValue("lease", leaseDuration);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         return await reader.ReadAsync(cancellationToken) ? ReadJob(reader) : null;
@@ -127,40 +154,40 @@ public sealed class PostgresJobStore(NpgsqlDataSource dataSource) : IJobStore
 
     public async Task<bool> RenewLeaseAsync(
         Guid jobId,
-        string workerId,
+        Guid claimToken,
         TimeSpan leaseDuration,
         CancellationToken cancellationToken)
     {
         const string sql = """
             UPDATE jobs SET locked_until = now() + @lease, updated_at = now()
-            WHERE id = @id AND status = 'running' AND locked_by = @worker_id
+            WHERE id = @id AND status = 'running' AND claim_token = @claim_token AND locked_until > now()
             """;
         await using var command = dataSource.CreateCommand(sql);
         command.Parameters.AddWithValue("id", jobId);
-        command.Parameters.AddWithValue("worker_id", workerId);
+        command.Parameters.AddWithValue("claim_token", claimToken);
         command.Parameters.AddWithValue("lease", leaseDuration);
         return await command.ExecuteNonQueryAsync(cancellationToken) == 1;
     }
 
-    public async Task CompleteAsync(Guid jobId, string workerId, CancellationToken cancellationToken, string? csvResult = null)
+    public async Task CompleteAsync(Guid jobId, Guid claimToken, CancellationToken cancellationToken, string? csvResult = null)
     {
         const string sql = """
-            UPDATE jobs SET status = 'succeeded', csv_result = @result, locked_by = NULL, locked_until = NULL, updated_at = now()
-            WHERE id = @id AND status = 'running' AND locked_by = @worker_id
+            UPDATE jobs SET status = 'succeeded', csv_result = @result, locked_by = NULL, claim_token = NULL, locked_until = NULL, updated_at = now()
+            WHERE id = @id AND status = 'running' AND claim_token = @claim_token AND locked_until > now()
             """;
         await using var command = dataSource.CreateCommand(sql);
         command.Parameters.AddWithValue("id", jobId);
-        command.Parameters.AddWithValue("worker_id", workerId);
+        command.Parameters.AddWithValue("claim_token", claimToken);
         command.Parameters.AddWithValue("result", NpgsqlDbType.Text, (object?)csvResult ?? DBNull.Value);
         if (await command.ExecuteNonQueryAsync(cancellationToken) != 1)
         {
-            throw new InvalidOperationException($"Worker '{workerId}' no longer owns job {jobId}.");
+            throw new InvalidOperationException($"Claim '{claimToken}' no longer owns job {jobId}.");
         }
     }
 
     public async Task RetryOrFailAsync(
         Guid jobId,
-        string workerId,
+        Guid claimToken,
         string error,
         TimeSpan retryDelay,
         CancellationToken cancellationToken)
@@ -169,20 +196,20 @@ public sealed class PostgresJobStore(NpgsqlDataSource dataSource) : IJobStore
             UPDATE jobs
             SET status = CASE WHEN attempts >= max_attempts THEN 'failed' ELSE 'scheduled' END,
                 scheduled_at = CASE WHEN attempts >= max_attempts THEN scheduled_at ELSE now() + @retry_delay END,
-                locked_by = NULL,
+                locked_by = NULL, claim_token = NULL,
                 locked_until = NULL,
                 last_error = @error,
                 updated_at = now()
-            WHERE id = @id AND status = 'running' AND locked_by = @worker_id
+            WHERE id = @id AND status = 'running' AND claim_token = @claim_token AND locked_until > now()
             """;
         await using var command = dataSource.CreateCommand(sql);
         command.Parameters.AddWithValue("id", jobId);
-        command.Parameters.AddWithValue("worker_id", workerId);
+        command.Parameters.AddWithValue("claim_token", claimToken);
         command.Parameters.AddWithValue("error", error);
         command.Parameters.AddWithValue("retry_delay", retryDelay);
         if (await command.ExecuteNonQueryAsync(cancellationToken) != 1)
         {
-            throw new InvalidOperationException($"Worker '{workerId}' no longer owns job {jobId}.");
+            throw new InvalidOperationException($"Claim '{claimToken}' no longer owns job {jobId}.");
         }
     }
 
@@ -198,7 +225,7 @@ public sealed class PostgresJobStore(NpgsqlDataSource dataSource) : IJobStore
         const string sql = """
             UPDATE jobs
             SET status = 'scheduled', attempts = 0, scheduled_at = now(), last_error = NULL,
-                locked_by = NULL, locked_until = NULL, updated_at = now()
+                locked_by = NULL, claim_token = NULL, locked_until = NULL, updated_at = now()
             WHERE id = @id AND status = 'failed'
             """;
         await using var command = dataSource.CreateCommand(sql);
@@ -215,7 +242,7 @@ public sealed class PostgresJobStore(NpgsqlDataSource dataSource) : IJobStore
                     WHEN attempts >= max_attempts THEN scheduled_at
                     ELSE now() + LEAST(interval '2 seconds' * power(2, LEAST(attempts - 1, 8)), interval '5 minutes')
                 END,
-                locked_by = NULL,
+                locked_by = NULL, claim_token = NULL,
                 locked_until = NULL,
                 last_error = 'Worker lease expired.',
                 updated_at = now()
@@ -233,6 +260,19 @@ public sealed class PostgresJobStore(NpgsqlDataSource dataSource) : IJobStore
             """;
         await using var command = dataSource.CreateCommand(sql);
         command.Parameters.AddWithValue("worker_id", workerId);
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    public async Task CleanupAsync(TimeSpan retention, CancellationToken cancellationToken)
+    {
+        if (retention < TimeSpan.FromHours(1))
+            throw new ArgumentOutOfRangeException(nameof(retention), "Retention must be at least one hour.");
+        const string sql = """
+            DELETE FROM jobs WHERE status IN ('succeeded', 'failed') AND updated_at < now() - @retention;
+            DELETE FROM worker_instances WHERE last_seen_at < now() - interval '1 day';
+            """;
+        await using var command = dataSource.CreateCommand(sql);
+        command.Parameters.AddWithValue("retention", retention);
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
@@ -286,6 +326,7 @@ public sealed class PostgresJobStore(NpgsqlDataSource dataSource) : IJobStore
             reader.IsDBNull(8) ? null : reader.GetString(8),
             reader.IsDBNull(9) ? null : reader.GetString(9),
             reader.GetFieldValue<DateTimeOffset>(10),
-            reader.GetFieldValue<DateTimeOffset>(11));
+            reader.GetFieldValue<DateTimeOffset>(11),
+            reader.IsDBNull(12) ? null : reader.GetGuid(12));
     }
 }

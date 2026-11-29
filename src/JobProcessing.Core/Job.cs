@@ -29,19 +29,20 @@ public sealed record JobRecord(
     string? WorkerId,
     string? LastError,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    [property: System.Text.Json.Serialization.JsonIgnore] Guid? ClaimToken = null);
 
 public sealed record WorkerInfo(string WorkerId, DateTimeOffset LastSeenAt);
 
 public interface IJobStore
 {
-    Task<Guid> EnqueueAsync(JobSubmission job, CancellationToken cancellationToken);
+    Task<Guid> EnqueueAsync(JobSubmission job, CancellationToken cancellationToken, int? capacity = null);
     Task<IReadOnlyList<JobRecord>> ListRecentAsync(int limit, CancellationToken cancellationToken);
     Task<JobRecord?> GetAsync(Guid id, CancellationToken cancellationToken);
     Task<JobRecord?> ClaimNextAsync(string workerId, TimeSpan leaseDuration, CancellationToken cancellationToken);
-    Task<bool> RenewLeaseAsync(Guid jobId, string workerId, TimeSpan leaseDuration, CancellationToken cancellationToken);
-    Task CompleteAsync(Guid jobId, string workerId, CancellationToken cancellationToken, string? csvResult = null);
-    Task RetryOrFailAsync(Guid jobId, string workerId, string error, TimeSpan retryDelay, CancellationToken cancellationToken);
+    Task<bool> RenewLeaseAsync(Guid jobId, Guid claimToken, TimeSpan leaseDuration, CancellationToken cancellationToken);
+    Task CompleteAsync(Guid jobId, Guid claimToken, CancellationToken cancellationToken, string? csvResult = null);
+    Task RetryOrFailAsync(Guid jobId, Guid claimToken, string error, TimeSpan retryDelay, CancellationToken cancellationToken);
     Task<bool> RetryFailedAsync(Guid jobId, CancellationToken cancellationToken);
     Task RecoverExpiredAsync(CancellationToken cancellationToken);
     Task HeartbeatAsync(string workerId, CancellationToken cancellationToken);

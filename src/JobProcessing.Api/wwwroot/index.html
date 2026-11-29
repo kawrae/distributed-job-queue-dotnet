@@ -148,6 +148,7 @@
             <span class="panel-icon" aria-hidden="true">＋</span>
           </div>
           <p class="panel-description">Add a task to the shared queue. Workers will pick it up automatically.</p>
+          <p id="demo-notice" class="field-hint" hidden>Public demo: jobs and downloads are visible to everyone. Use sample data only. Completed and failed jobs expire after 24 hours. Up to 5 attempts; schedule within 24 hours.</p>
 
           <form id="job-form">
             <div class="field-row">
@@ -156,6 +157,7 @@
                 <select id="job-example">
                   <option value="csv-export" selected>CSV export</option>
                   <option value="echo">Echo message</option>
+                  <option value="demo-failure">Retry / failure demo</option>
                   <option value="">Custom job</option>
                 </select>
               </div>
@@ -164,7 +166,7 @@
                 <input id="job-type" name="type" type="text" value="csv-export" maxlength="200" required autocomplete="off" placeholder="Enter a job type">
               </div>
             </div>
-            <span class="field-hint">Choose an example to fill in the JSON, or enter the name of your own worker handler.</span>
+            <span class="field-hint">Choose an example to fill in the JSON. Custom handlers require demo mode to be disabled.</span>
 
             <label class="field-label payload-label" for="job-payload">Payload <span>JSON</span></label>
             <textarea id="job-payload" name="payload" rows="5" spellcheck="false" required>{"rows":[["Product","Quantity"],["Pens","12"],["Folders","3"]]}</textarea>
@@ -233,11 +235,11 @@
           </article>
           <article class="backend-panel">
             <h3 class="doc-heading"><span aria-hidden="true">↻</span>Follow a job through three attempts</h3>
-            <p class="reference-intro">Suppose you submit a custom job type before its handler is installed and set <strong>Max attempts</strong> to 3. The API accepts the job. The worker discovers the missing handler when it claims the row.</p>
+            <p class="reference-intro">Choose <strong>Retry / failure demo</strong> and set <strong>Max attempts</strong> to 3. This handler intentionally fails so you can watch the retry lifecycle.</p>
             <dl class="backend-reference">
-              <div><dt>Attempt 1 of 3</dt><dd>The worker records the missing-handler error, releases the job and sets its next eligible time to two seconds after the failure.</dd></div>
-              <div><dt>Attempt 2 of 3</dt><dd>If the handler is still missing, the worker schedules another attempt four seconds later. The job keeps its original ID.</dd></div>
-              <div><dt>Attempt 3 of 3</dt><dd>A third failure leaves the job in <strong>Failed</strong>. Open <strong>Details</strong> to read the error. Once the handler is available, choose <strong>Retry</strong> to start a fresh attempt budget.</dd></div>
+              <div><dt>Attempt 1 of 3</dt><dd>The worker records the demo failure, releases the job and sets its next eligible time to two seconds after the failure.</dd></div>
+              <div><dt>Attempt 2 of 3</dt><dd>When the handler fails again, the worker schedules another attempt four seconds later. The job keeps its original ID.</dd></div>
+              <div><dt>Attempt 3 of 3</dt><dd>A third failure leaves the job in <strong>Failed</strong>. Open <strong>Details</strong> to read the error. Choose <strong>Retry</strong> to repeat the demonstration with a fresh attempt budget.</dd></div>
             </dl>
           </article>
           <article class="backend-panel">
