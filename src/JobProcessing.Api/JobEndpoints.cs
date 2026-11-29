@@ -7,6 +7,9 @@ public static class JobEndpoints
 {
     public static void MapJobEndpoints(this WebApplication app)
     {
+        app.MapDelete("/jobs/finished", async (IJobStore jobs, CancellationToken token) =>
+            Results.Ok(new { deleted = await jobs.ClearFinishedAsync(token) }));
+
         app.MapGet("/demo", () => Results.Ok(new { enabled = DemoProtection.Enabled(app.Configuration) }));
         app.MapGet("/health/live", () => Results.Ok(new { status = "live" }));
         app.MapGet("/health/ready", async (IJobStore jobs, CancellationToken cancellationToken) =>

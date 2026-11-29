@@ -171,3 +171,4 @@ async function refresh() {
 $("#filter").addEventListener("change", render);
 $("#refresh").addEventListener("click", refresh);
 sampleItems(); refresh(); window.setInterval(() => { if (!document.hidden) refresh(); }, 4000);
+window.addEventListener("jobs-cleared", refresh);

@@ -6,6 +6,13 @@ namespace JobProcessing.Infrastructure;
 
 public sealed class PostgresJobStore(NpgsqlDataSource dataSource) : IJobStore
 {
+    public async Task<int> ClearFinishedAsync(CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            "DELETE FROM jobs WHERE status IN ('succeeded', 'failed')");
+        return await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
     private const string SelectColumns = """
         id, type, payload, status, priority, scheduled_at, attempts, max_attempts,
         locked_by, last_error, created_at, updated_at, claim_token

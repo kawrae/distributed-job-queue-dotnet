@@ -4,16 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#000000">
-  <title>Dispatch — Job Processing</title>
+  <title>Job Processor — .NET</title>
   <link rel="stylesheet" href="/dashboard.css?v=dispatch-2">
-  <script src="/dashboard.js" defer></script>
+  <script src="/dashboard.js?v=clear-jobs-1" defer></script>
+  <script src="/clear-jobs.js?v=1" defer></script>
 </head>
 <body>
   <div class="app-shell">
     <header class="topbar">
       <a class="brand" href="/" aria-label="Dispatch dashboard home">
         <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h4a9 9 0 0 1 0 18H8"/><path d="M3 7h8M1 12h12M3 17h8"/></svg>
-        <span class="brand-name">Dispatch</span>
+        <span class="brand-name">Job Processor</span>
       </a>
       <nav class="primary-nav" aria-label="Main navigation">
         <a href="/tasks.html">Task center</a><a class="nav-active" href="#queue-title" aria-current="page">Workspace</a>
@@ -46,18 +47,19 @@
     <main>
       <section class="page-heading">
         <div>
-          <p class="eyebrow">WORKSPACE <span>/</span> QUEUE</p>
-          <h1>Job queue</h1>
+          <h1>Distributed Job Processing System</h1>
           <p class="page-description">Dispatch and monitor background work.</p>
         </div>
         <div class="heading-actions">
           <span id="last-updated" class="last-updated">Waiting for first sync</span>
+          <button id="clear-jobs" class="button" type="button">Clear finished jobs</button>
           <button id="refresh-button" class="button button-quiet" type="button">
             <span class="refresh-icon" aria-hidden="true">↻</span> Refresh
           </button>
         </div>
       </section>
 
+      <p id="clear-jobs-message" role="status" hidden></p>
       <section class="metrics" aria-label="Recent job metrics">
         <article class="metric-card metric-total">
           <span class="metric-label">RECENT JOBS</span>
@@ -271,7 +273,7 @@
     </main>
 
     <footer class="app-footer">
-      <span><span class="footer-mark">Q</span> QUEUE PROCESSING SYSTEM</span>
+      <span>Distributed Job Processing System</span>
       <span>PostgreSQL <i></i> Redis <i></i> .NET</span>
     </footer>
   </div>

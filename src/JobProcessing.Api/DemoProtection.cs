@@ -26,7 +26,7 @@ public static class DemoProtection
                 if (!Enabled(builder.Configuration) ||
                     !(context.Request.Path.StartsWithSegments("/jobs") || context.Request.Path.StartsWithSegments("/workers")))
                     return RateLimitPartition.GetNoLimiter("unlimited");
-                var write = HttpMethods.IsPost(context.Request.Method);
+                var write = !HttpMethods.IsGet(context.Request.Method) && !HttpMethods.IsHead(context.Request.Method);
                 // Shared per API process, so spoofed IP headers cannot bypass the budget.
                 return RateLimitPartition.GetFixedWindowLimiter(write ? "writes" : "reads", _ => new FixedWindowRateLimiterOptions
                 {

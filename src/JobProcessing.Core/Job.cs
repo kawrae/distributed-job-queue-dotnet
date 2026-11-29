@@ -36,6 +36,7 @@ public sealed record WorkerInfo(string WorkerId, DateTimeOffset LastSeenAt);
 
 public interface IJobStore
 {
+    Task<int> ClearFinishedAsync(CancellationToken cancellationToken);
     Task<Guid> EnqueueAsync(JobSubmission job, CancellationToken cancellationToken, int? capacity = null);
     Task<IReadOnlyList<JobRecord>> ListRecentAsync(int limit, CancellationToken cancellationToken);
     Task<JobRecord?> GetAsync(Guid id, CancellationToken cancellationToken);

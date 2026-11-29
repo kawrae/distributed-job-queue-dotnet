@@ -320,3 +320,4 @@ requestJson("/demo").then(settings => {
     document.querySelector("#job-priority").max = "10";
   }
 }).catch(() => {});
+window.addEventListener("jobs-cleared", refreshDashboard);

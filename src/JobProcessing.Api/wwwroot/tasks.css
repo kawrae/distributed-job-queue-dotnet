@@ -20,7 +20,10 @@ input, select { min-height: 42px; font-size: 1rem; } main .button { min-height: 
 .check-card { padding: 20px 0; border-top: 1px solid var(--line); } .check-card p { color: var(--muted); margin-bottom: 14px; }
 .check-card:last-of-type { padding-bottom: 0; }
 .feedback { color: var(--blue); overflow-wrap: anywhere; } .feedback.error { color: var(--red); }
-.activity { margin-top: 24px; padding: 28px; } .activity-heading { display: flex; gap: 20px; justify-content: space-between; }
+.activity { margin-top: 24px; padding: 28px; } .activity-heading { display: flex; gap: 20px; justify-content: space-between; align-items: center;}
+#clear-jobs {
+    align-self: center;
+}
 .filter { min-width: 170px; } .filter select { display: block; margin-top: 6px; }
 .activity-row { display: flex; align-items: center; gap: 20px; padding: 20px 0; border-top: 1px solid var(--line); }
 .activity-info { flex: 1; min-width: 0; } .activity-info h3 { overflow-wrap: anywhere; } .activity-info p { color: var(--muted); margin: 5px 0; font-size: .9375rem; }
