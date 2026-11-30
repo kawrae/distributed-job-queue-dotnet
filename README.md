@@ -53,17 +53,13 @@ curl.exe http://localhost:8080/jobs/<job-id>
 curl.exe http://localhost:8080/workers
 ```
 
-Failed jobs can be manually requeued:
-
-```powershell
-curl.exe -X POST http://localhost:8080/jobs/<job-id>/retry
-```
+Signed-in admins can manually requeue failed jobs from the dashboard. The retry API requires an admin session cookie and a valid antiforgery token.
 
 `ScheduledAt` accepts an ISO-8601 timestamp. Higher `Priority` values are claimed first among due jobs. The included `echo` handler is a minimal example; add a handler implementing `IJobHandler` and register it in the worker's dependency injection setup.
 
 ## Demo mode
 
-Demo mode is **enabled by default** (`Demo__Enabled=true` on the API). Jobs, payloads, and downloads are shared between visitors. The API does not implement authentication or per-user access control.
+Demo mode is **enabled by default** (`Demo__Enabled=true` on the API). Jobs, payloads, and downloads are shared between visitors. Use sample data only. Manual retries and bulk deletion require an admin login. See [SECURITY.md](SECURITY.md) for the trust boundary and deployment requirements.
 
 - Only `echo`, `csv-export`, and `demo-failure` submissions are accepted. The failure handler deliberately throws to demonstrate backoff and terminal failure.
 - Each API process allows 30 write requests and 300 job/worker read requests per minute. These are shared budgets, not per-user limits. Excess requests receive HTTP 429 and a `Retry-After` header. A multi-replica deployment multiplies these request budgets.
@@ -74,11 +70,29 @@ Demo mode is **enabled by default** (`Demo__Enabled=true` on the API). Jobs, pay
 
 Deleting a job also deletes its idempotency key: duplicate-submission protection lasts only while that record is retained. Old result URLs return 404 after cleanup. A full demo returns 429 until cleanup frees space; it never evicts pending work to accept new submissions.
 
-Setting `Demo__Enabled=false` permits custom handler submissions and disables the demo scheduling, attempt, priority, rate, and stored-job limits. Request, payload, and CSV limits remain in effect.
+Setting `Demo__Enabled=false` requires an admin login for all job and worker endpoints. It permits custom handler submissions and disables the demo scheduling, attempt, priority, queue rate, and stored-job limits. Request, payload, CSV and login limits remain in effect. This is one trusted workspace; accounts with the Admin role can access all jobs. The former API-key gate has been replaced by Identity cookie authentication.
+
+## Admin login
+
+The API uses ASP.NET Core Identity with PostgreSQL, role authorization, protected session cookies and antiforgery tokens. There is no default password or public registration.
+
+With the local Docker stack running, create your account from PowerShell:
+
+```powershell
+./scripts/Set-Admin.ps1 -Docker
+```
+
+The script prompts for your username and a unique passphrase of 14–128 characters without putting the password in command history. It creates the account and exits; it refuses to overwrite an existing account. Then open <http://localhost:8080/login.html> or choose **Admin sign in** in the navigation. Admins can retry failed jobs, clear finished jobs, change their password and sign out all sessions. Demo limits still apply to admins.
+
+If running the API directly, configure `ConnectionStrings__Postgres` and use the script without `-Docker`. For operator recovery, add `-ResetPassword`; this resets the named admin's password, clears lockout and revokes existing sessions. Remove provisioning credentials from any external environment after use.
+
+Sessions expire after 30 minutes. Five failed password attempts lock an account for 15 minutes, and each API process permits ten login/password-change requests per minute. Production requires HTTPS. The localhost-only Compose stack uses Development mode to allow local HTTP; do not use that environment setting for public hosting.
+
+Identity tables have versioned EF Core migrations, applied on startup separately from the queue tables. The `api-keys` volume persists cookie-protection keys across container restarts. To generate future migrations: `dotnet tool restore`, then `dotnet ef migrations add <Name> --project src/JobProcessing.Api`.
 
 ### Retry example
 
-Select **Retry / failure demo**, set **Max attempts** to 3, and submit. The job retries after about two and four seconds, then fails. Open **Details** to inspect the error or select **Retry** to reset the attempt budget.
+Select **Retry / failure demo**, set **Max attempts** to 3, and submit. The job retries after about two and four seconds, then fails. Open **Details** to inspect the error. Signed-in admins can select **Retry** to reset the attempt budget.
 
 ## Failure recovery
 

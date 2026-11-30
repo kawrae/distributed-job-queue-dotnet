@@ -1,5 +1,8 @@
 const clearButton = document.querySelector("#clear-jobs");
 const clearMessage = document.querySelector("#clear-jobs-message");
+clearButton.hidden = true;
+clearButton.dataset.adminOnly = '';
+window.adminReady.then(() => { clearButton.hidden = !window.adminSession.isAdmin; });
 
 clearButton.addEventListener("click", async () => {
   if (!window.confirm("Permanently delete all completed and failed jobs in this shared workspace, including their downloads? This applies to everyone and includes jobs outside the current filter. Queued and running jobs will stay. This cannot be undone.")) return;
@@ -8,7 +11,7 @@ clearButton.addEventListener("click", async () => {
   clearMessage.hidden = false;
   clearMessage.textContent = "Clearing finished jobs…";
   try {
-    const response = await fetch("/jobs/finished", { method: "DELETE", signal: AbortSignal.timeout(15000) });
+    const response = await window.sessionFetch("/jobs/finished", { method: "DELETE", signal: AbortSignal.timeout(15000) });
     if (!response.ok) {
       throw new Error(response.status === 429
         ? "Too many requests. Wait a minute and try again."

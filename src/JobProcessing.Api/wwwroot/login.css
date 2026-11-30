@@ -1,0 +1,11 @@
+.account-main { max-width: 480px; margin: 48px auto; }
+.account-panel { padding: 28px; }
+.account-panel h2 { margin-top: 28px; font-size: 1.125rem; }
+.account-panel p { color: var(--muted); }
+.account-panel form { display: grid; gap: 10px; margin: 20px 0; }
+.account-panel input { width: 100%; min-height: 44px; }
+.account-panel form button { margin-top: 10px; min-height: 44px; }
+.account-note { margin: 24px 0 0; font-size: .875rem; }
+#account-message.error { color: var(--red); }
+[hidden] { display: none !important; }
+@media (max-width: 500px) { .account-main { margin-top: 20px; } .account-panel { padding: 20px; } }

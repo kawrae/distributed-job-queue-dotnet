@@ -5,21 +5,6 @@ let sequence = 0;
 let pendingReport;
 const pendingChecks = new Map();
 const names = { echo: "Quick system check", "csv-export": "Spreadsheet report", "demo-failure": "Failure example" };
-function applyTheme(theme) {
-  const isLight = theme === "light";
-  document.documentElement.dataset.theme = isLight ? "light" : "dark";
-  $("#theme-button").setAttribute("aria-pressed", String(isLight));
-  $("#theme-button").title = isLight ? "Switch to dark mode" : "Switch to light mode";
-  document.querySelector('meta[name="theme-color"]').setAttribute("content", isLight ? "#ffffff" : "#000000");
-}
-let savedTheme;
-try { savedTheme = localStorage.getItem("queue-theme"); } catch {}
-applyTheme(savedTheme === "light" ? "light" : "dark");
-$("#theme-button").addEventListener("click", () => {
-  const theme = document.documentElement.dataset.theme === "light" ? "dark" : "light";
-  applyTheme(theme);
-  try { localStorage.setItem("queue-theme", theme); } catch {}
-});
 $("#guide-button").addEventListener("click", () => $("#guide-dialog").showModal());
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -32,7 +17,7 @@ function message(selector, text, error = false) {
 }
 async function request(path, options = {}) {
   let response;
-  try { response = await fetch(path, { ...options, signal: AbortSignal.timeout(15000) }); }
+  try { response = await window.sessionFetch(path, { ...options, signal: AbortSignal.timeout(15000) }); }
   catch { throw new Error("We couldn’t reach the service. Check your connection and try again."); }
   if (!response.ok) {
     if (response.status === 429) throw new Error("The shared demo is busy or full. Wait a minute and try again; space becomes available as older tasks expire.");
@@ -119,7 +104,7 @@ function display(job) {
   const date = new Date(job.scheduledAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
   let state, detail;
   if (job.status === "succeeded") { state = type === "csv-export" ? "Ready to download" : "Completed"; detail = type === "echo" ? "The sample task finished successfully. The system can process work." : "Your task finished successfully."; }
-  else if (job.status === "failed") { state = type === "demo-failure" ? "Example finished" : "Needs attention"; detail = type === "demo-failure" ? `Stopped after ${job.attempts} attempts, as expected. This example fails on purpose.` : `Couldn’t finish after ${job.attempts} attempts. Try again, or create a new report if the details need changing.`; }
+  else if (job.status === "failed") { state = type === "demo-failure" ? "Example finished" : "Needs attention"; detail = type === "demo-failure" ? `Stopped after ${job.attempts} attempts, as expected. This example fails on purpose.` : `Couldn’t finish after ${job.attempts} attempts. An admin can retry it, or you can create a new report.`; }
   else if (job.status === "running") { state = "Working on it"; detail = `Attempt ${job.attempts} of ${job.maxAttempts}. You can leave this page while it runs.`; }
   else if (job.attempts > 0) { state = "Trying again soon"; detail = `Attempt ${job.attempts} didn’t finish. The next attempt starts no earlier than ${date}.`; }
   else { state = future ? "Scheduled" : "Waiting to start"; detail = future ? `Starts no earlier than ${date}.` : "An available processor will pick this up automatically."; }
@@ -140,7 +125,7 @@ function render() {
     if (job.status === "succeeded" && info.type === "csv-export") {
       const link = element("a", "Download report", "button"); link.href = `/jobs/${encodeURIComponent(job.id)}/result`; row.append(link);
     }
-    if (job.status === "failed") {
+    if (job.status === "failed" && window.adminSession.isAdmin) {
       const retry = element("button", info.type === "demo-failure" ? "Repeat example" : "Try again", "button"); retry.type = "button";
       retry.addEventListener("click", async () => {
         retry.disabled = true;
@@ -172,3 +157,4 @@ $("#filter").addEventListener("change", render);
 $("#refresh").addEventListener("click", refresh);
 sampleItems(); refresh(); window.setInterval(() => { if (!document.hidden) refresh(); }, 4000);
 window.addEventListener("jobs-cleared", refresh);
+window.addEventListener("admin-session-changed", render);

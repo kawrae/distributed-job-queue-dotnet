@@ -136,7 +136,7 @@ public sealed class QueueTests : IAsyncLifetime
     }
 
     [PostgresFact]
-    public async Task DemoRejectsUnsafeSubmissionsAndRateLimitsRetries()
+    public async Task DemoRejectsUnsafeSubmissionsAndRateLimitsWrites()
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
@@ -162,7 +162,7 @@ public sealed class QueueTests : IAsyncLifetime
         for (var i = 0; i < 30; i++)
         {
             response?.Dispose();
-            response = await client.PostAsync($"/jobs/{Guid.NewGuid()}/retry", null);
+            response = await client.PostAsJsonAsync("/jobs", new { type = "echo", payload = new { } });
         }
         using (response)
         {

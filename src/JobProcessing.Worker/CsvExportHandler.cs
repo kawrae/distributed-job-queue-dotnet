@@ -22,7 +22,7 @@ public sealed class CsvExportHandler : IJobHandler
             var fields = row.EnumerateArray().Select(cell =>
             {
                 var value = cell.GetString() ?? "";
-                if (value.TrimStart().FirstOrDefault() is '=' or '+' or '-' or '@' || value.StartsWith('\t') || value.StartsWith('\r'))
+                if (value.TrimStart().FirstOrDefault() is '=' or '+' or '-' or '@' || value.IndexOfAny(['\t', '\r', '\n']) >= 0)
                     value = "'" + value;
                 return "\"" + value.Replace("\"", "\"\"") + "\"";
             });

@@ -31,10 +31,15 @@ services:
       dockerfile: src/JobProcessing.Api/Dockerfile
     environment:
       ASPNETCORE_HTTP_PORTS: 8080
+      # Localhost-only development; production must use HTTPS and Production mode.
+      ASPNETCORE_ENVIRONMENT: Development
+      Security__KeyPath: /app/keys
       ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=jobs;Username=jobs;Password=jobs
       Redis__ConnectionString: redis:6379
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - api-keys:/app/keys
     depends_on:
       postgres:
         condition: service_healthy
@@ -58,3 +63,4 @@ services:
 
 volumes:
   postgres-data:
+  api-keys:

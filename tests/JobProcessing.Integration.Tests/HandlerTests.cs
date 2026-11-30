@@ -4,6 +4,16 @@ using Xunit;
 
 public sealed class HandlerTests
 {
+    [Theory]
+    [InlineData(" \tformula")]
+    [InlineData(" \rformula")]
+    [InlineData("\n=1+1")]
+    public async Task CsvNeutralizesControlCharacters(string value)
+    {
+        var payload = JsonSerializer.Serialize(new { rows = new[] { new[] { value } } });
+        Assert.Equal("\"'" + value + "\"\r\n", await new CsvExportHandler().HandleAsync(payload, CancellationToken.None));
+    }
+
     [Fact]
     public async Task CsvEscapesQuotesCommasAndSpreadsheetFormulas()
     {

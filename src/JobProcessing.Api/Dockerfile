@@ -13,4 +13,6 @@ WORKDIR /app
 COPY --from=build /app/publish .
 ENV ASPNETCORE_HTTP_PORTS=8080
 EXPOSE 8080
+RUN mkdir -p /app/keys && chown $APP_UID /app/keys
+USER $APP_UID
 ENTRYPOINT ["dotnet", "JobProcessing.Api.dll"]

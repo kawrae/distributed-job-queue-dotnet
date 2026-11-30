@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#000000">
+  <script src="/theme.js"></script>
+  <title>Admin account — Dispatch</title>
+  <link rel="stylesheet" href="/dashboard.css">
+  <link rel="stylesheet" href="/login.css">
+  <script src="/auth.js" defer></script>
+  <script src="/login.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="Job Processor home">
+        <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h4a9 9 0 0 1 0 18H8"/><path d="M3 7h8M1 12h12M3 17h8"/></svg>
+        <span class="brand-name">Job Processor</span>
+      </a>
+      <div class="topbar-meta">
+        <a class="button" href="/tasks.html">Back to tasks</a>
+        <button id="theme-button" class="button theme-button" type="button" aria-label="Switch to light mode" aria-pressed="false" title="Switch to light mode">
+          <svg class="theme-icon-light" viewBox="0 0 16 16" aria-hidden="true">
+            <circle cx="8" cy="8" r="2.5"></circle>
+            <path d="M8 1v2M8 13v2M1 8h2M13 8h2M3.05 3.05l1.42 1.42M11.53 11.53l1.42 1.42M12.95 3.05l-1.42 1.42M4.47 11.53l-1.42 1.42"></path>
+          </svg>
+          <svg class="theme-icon-dark" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M12.5 10.5A5.5 5.5 0 0 1 5.5 3.5a5.5 5.5 0 1 0 7 7Z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+    <main class="account-main">
+      <section class="panel account-panel" aria-labelledby="account-title">
+        <p class="eyebrow">WORKSPACE ADMINISTRATION</p>
+        <h1 id="account-title">Admin sign in</h1>
+        <p id="account-description">Sign in to retry failed jobs and manage finished work.</p>
+        <p id="account-message" role="status" aria-live="polite"></p>
+        <form id="login-form">
+          <label for="username">Username</label>
+          <input id="username" name="username" autocomplete="username" maxlength="256" required>
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" maxlength="128" required>
+          <button class="button primary" type="submit">Sign in</button>
+        </form>
+        <section id="account-controls" hidden>
+          <p><a class="button primary" href="/">Open workspace</a></p>
+          <h2>Change password</h2>
+          <p>Use a unique passphrase of 14–128 characters. Changing it signs out all sessions.</p>
+          <form id="password-form">
+            <label for="current-password">Current password</label>
+            <input id="current-password" type="password" autocomplete="current-password" maxlength="128" required>
+            <label for="new-password">New passphrase</label>
+            <input id="new-password" type="password" autocomplete="new-password" minlength="14" maxlength="128" required>
+            <label for="confirm-password">Confirm new passphrase</label>
+            <input id="confirm-password" type="password" autocomplete="new-password" minlength="14" maxlength="128" required>
+            <button class="button" type="submit">Change password</button>
+          </form>
+          <button id="logout" class="button" type="button">Sign out all sessions</button>
+        </section>
+        <p class="account-note">Admin accounts are provisioned by the operator. Public registration is unavailable.</p>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

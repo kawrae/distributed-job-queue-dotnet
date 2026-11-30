@@ -11,4 +11,5 @@ RUN dotnet publish src/JobProcessing.Worker/JobProcessing.Worker.csproj -c Relea
 FROM mcr.microsoft.com/dotnet/runtime:10.0 AS runtime
 WORKDIR /app
 COPY --from=build /app/publish .
+USER $APP_UID
 ENTRYPOINT ["dotnet", "JobProcessing.Worker.dll"]

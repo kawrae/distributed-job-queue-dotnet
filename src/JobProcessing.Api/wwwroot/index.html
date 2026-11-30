@@ -4,9 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#000000">
+  <script src="/theme.js"></script>
   <title>Job Processor — .NET</title>
   <link rel="stylesheet" href="/dashboard.css?v=dispatch-2">
-  <script src="/dashboard.js?v=clear-jobs-1" defer></script>
+  <script src="/auth.js" defer></script>
+  <script src="/dashboard.js?v=admin-1" defer></script>
   <script src="/clear-jobs.js?v=1" defer></script>
 </head>
 <body>
@@ -38,6 +40,10 @@
             <path d="M12.5 10.5A5.5 5.5 0 0 1 5.5 3.5a5.5 5.5 0 1 0 7 7Z"></path>
           </svg>
         </button>
+        <a id="admin-link" class="button guide-button login-link" href="/login.html">
+          <svg data-admin-icon viewBox="0 0 16 16" aria-hidden="true" hidden><circle cx="8" cy="5" r="2.5"></circle><path d="M3 14v-1a5 5 0 0 1 10 0v1"></path></svg>
+          <span data-admin-label>Login</span>
+        </a>
         <span id="api-status" class="api-status" role="status">
           <span class="status-dot"></span><span id="api-status-text">Connecting</span>
         </span>
@@ -52,7 +58,7 @@
         </div>
         <div class="heading-actions">
           <span id="last-updated" class="last-updated">Waiting for first sync</span>
-          <button id="clear-jobs" class="button" type="button">Clear finished jobs</button>
+          <button id="clear-jobs" class="button" type="button" data-admin-only hidden>Clear finished jobs</button>
           <button id="refresh-button" class="button button-quiet" type="button">
             <span class="refresh-icon" aria-hidden="true">↻</span> Refresh
           </button>

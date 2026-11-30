@@ -7,8 +7,11 @@ public static class JobEndpoints
 {
     public static void MapJobEndpoints(this WebApplication app)
     {
-        app.MapDelete("/jobs/finished", async (IJobStore jobs, CancellationToken token) =>
-            Results.Ok(new { deleted = await jobs.ClearFinishedAsync(token) }));
+        var queue = app.MapGroup("");
+        if (!DemoProtection.Enabled(app.Configuration)) queue.RequireAuthorization(AdminAuthentication.AdminPolicy);
+        queue.MapDelete("/jobs/finished", async (IJobStore jobs, CancellationToken token) =>
+            Results.Ok(new { deleted = await jobs.ClearFinishedAsync(token) }))
+            .RequireAuthorization(AdminAuthentication.AdminPolicy);
 
         app.MapGet("/demo", () => Results.Ok(new { enabled = DemoProtection.Enabled(app.Configuration) }));
         app.MapGet("/health/live", () => Results.Ok(new { status = "live" }));
@@ -18,7 +21,7 @@ public static class JobEndpoints
             return Results.Ok(new { status = "ready" });
         });
 
-        app.MapGet("/jobs", async Task<Results<Ok<IReadOnlyList<JobRecord>>, BadRequest<string>>> (
+        queue.MapGet("/jobs", async Task<Results<Ok<IReadOnlyList<JobRecord>>, BadRequest<string>>> (
             int? limit,
             IJobStore jobs,
             CancellationToken cancellationToken) =>
@@ -32,7 +35,7 @@ public static class JobEndpoints
             return TypedResults.Ok(await jobs.ListRecentAsync(pageSize, cancellationToken));
         });
 
-        app.MapPost("/jobs", async Task<IResult> (
+        queue.MapPost("/jobs", async Task<IResult> (
             EnqueueRequest request,
             IJobStore jobs,
             IServiceProvider services,
@@ -101,7 +104,7 @@ public static class JobEndpoints
             return TypedResults.Accepted($"/jobs/{persistedId}", new JobReceipt(persistedId));
         });
 
-        app.MapGet("/jobs/{id:guid}", async Task<Results<Ok<JobRecord>, NotFound>> (
+        queue.MapGet("/jobs/{id:guid}", async Task<Results<Ok<JobRecord>, NotFound>> (
             Guid id,
             IJobStore jobs,
             CancellationToken cancellationToken) =>
@@ -110,7 +113,7 @@ public static class JobEndpoints
             return job is null ? TypedResults.NotFound() : TypedResults.Ok(job);
         });
 
-        app.MapPost("/jobs/{id:guid}/retry", async Task<IResult> (
+        queue.MapPost("/jobs/{id:guid}/retry", async Task<IResult> (
             Guid id,
             IJobStore jobs,
             IServiceProvider services,
@@ -129,15 +132,15 @@ public static class JobEndpoints
 
             await JobNotification.TryPublishAsync(services, app.Logger, cancellationToken);
             return TypedResults.Accepted($"/jobs/{id}", new JobReceipt(id));
-        });
+        }).RequireAuthorization(AdminAuthentication.AdminPolicy);
 
-        app.MapGet("/jobs/{id:guid}/result", async (Guid id, PostgresJobStore jobs, CancellationToken token) =>
+        queue.MapGet("/jobs/{id:guid}/result", async (Guid id, PostgresJobStore jobs, CancellationToken token) =>
         {
             var csv = await jobs.GetCsvAsync(id, token);
             return csv is null ? Results.NotFound() : Results.File(System.Text.Encoding.UTF8.GetBytes(csv), "text/csv; charset=utf-8", $"export-{id}.csv");
         });
 
-        app.MapGet("/workers", async (IJobStore jobs, CancellationToken cancellationToken) =>
+        queue.MapGet("/workers", async (IJobStore jobs, CancellationToken cancellationToken) =>
             await jobs.GetActiveWorkersAsync(TimeSpan.FromSeconds(30), cancellationToken));
     }
 }
